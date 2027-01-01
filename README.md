@@ -26,15 +26,17 @@ Install the dependencies:
 
     npm install asciidoctor @deepsymmetry/asciidoctor-bytefield
 
-Create a file `convert.js` with the following content:
+For Asciidoctor.js 4, save this script as `convert.mjs`.
 
 ```javascript
-const asciidoctor = require('asciidoctor')();
+import * as asciidoctor from 'asciidoctor';
+import register from '@deepsymmetry/asciidoctor-bytefield';
+
 const registry = asciidoctor.Extensions.create();
+register(registry);
 
-require('@deepsymmetry/asciidoctor-bytefield')(registry);
-
-const html = asciidoctor.convertFile('sample.adoc', {
+const html = await asciidoctor.convertFile('sample.adoc', {
+  safe: 'safe',
   to_file: false,
   extension_registry: registry
 });
@@ -62,7 +64,29 @@ And some more text.
 
 Run the script to render the document:
 
-    node convert.js >sample.html
+    node convert.mjs >sample.html
+
+### Reusing a diagram from a file
+
+Save the diagram commands in `packet.edn` next to `sample.adoc`.
+
+```clojure
+(draw-column-headers)
+(draw-box 42)
+(draw-bottom)
+```
+
+Reference that file on a line of its own in `sample.adoc`.
+
+```asciidoc
+.A packet
+bytefield::packet.edn[]
+```
+
+Asciidoctor resolves local paths relative to the document's base directory.
+The macro requires file access, which is disabled in `secure` mode.
+To substitute AsciiDoc attributes inside the diagram source, use
+`bytefield::packet.edn[subs=attributes]`.
 
 ## Use with Antora
 
@@ -75,8 +99,21 @@ Register the extension in your Antora playbook:
 ```yaml
 asciidoc:
   extensions:
-    - @deepsymmetry/asciidoctor-bytefield
+    - '@deepsymmetry/asciidoctor-bytefield'
 ```
+
+In Antora the macro looks up a [resource ID](https://docs.antora.org/antora/latest/page/resource-id/)
+in the content catalog. A bare filename selects the current module's
+`examples` directory. For a page in the ROOT module, these two forms
+both read `modules/ROOT/examples/packet.edn`.
+
+```asciidoc
+bytefield::packet.edn[]
+
+bytefield::example$packet.edn[]
+```
+
+Use `bytefield::network:example$packet.edn[]` to select the `network` module.
 
 ## Acknowledgements
 
